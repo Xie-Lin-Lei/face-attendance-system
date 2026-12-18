@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}考勤报表 - {{ settings.company_name }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">考勤报表</h1>
+    <p class="page-desc">按日期范围、班级或姓名查看出勤明细与汇总统计，支持导出 CSV（可用 Excel 打开）</p>
+  </div>
+</div>
+
+<!-- 筛选条件 -->
+<section class="card filter-card">
+  <div class="filter-row">
+    <div class="field">
+      <label for="dateFrom">开始日期</label>
+      <input type="date" id="dateFrom" class="input">
+    </div>
+    <div class="field">
+      <label for="dateTo">结束日期</label>
+      <input type="date" id="dateTo" class="input">
+    </div>
+    <div class="field">
+      <label for="classFilter">班级</label>
+      <select id="classFilter" class="input">
+        <option value="">全部班级</option>
+      </select>
+    </div>
+    <div class="field grow">
+      <label for="empFilter">姓名</label>
+      <select id="empFilter" class="input">
+        <option value="">全部人员</option>
+      </select>
+    </div>
+    <div class="filter-actions">
+      <button id="btnExportDetail" class="btn btn-ghost">导出明细 CSV</button>
+      <button id="btnExportSummary" class="btn btn-ghost">导出汇总 CSV</button>
+    </div>
+  </div>
+</section>
+
+<!-- 统计卡片 -->
+<div class="stats-row" id="statsRow">
+  <div class="stat-card blue">
+    <div class="label">应出勤（人天）</div>
+    <div class="value" id="sumExpected">-</div>
+  </div>
+  <div class="stat-card green">
+    <div class="label">实际出勤（人天）</div>
+    <div class="value" id="sumPresent">-</div>
+  </div>
+  <div class="stat-card blue">
+    <div class="label">出勤率</div>
+    <div class="value"><span id="sumRate">-</span><span class="unit">%</span></div>
+  </div>
+  <div class="stat-card orange">
+    <div class="label">迟到（次）</div>
+    <div class="value" id="sumLate">-</div>
+  </div>
+  <div class="stat-card orange">
+    <div class="label">早退（次）</div>
+    <div class="value" id="sumEarly">-</div>
+  </div>
+  <div class="stat-card red">
+    <div class="label">缺勤（人天）</div>
+    <div class="value" id="sumAbsent">-</div>
+  </div>
+</div>
+
+<!-- 报表表格 -->
+<section class="card table-card">
+  <div class="table-card-head">
+    <h3 id="tableTitle">每日考勤明细</h3>
+    <div class="tabs">
+      <button class="tab-btn active" id="tabDetail" data-tab="detail">每日明细</button>
+      <button class="tab-btn" id="tabSummary" data-tab="summary">人员汇总</button>
+    </div>
+  </div>
+
+  <div class="table-wrap" id="detailWrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>班级</th>
+          <th>姓名</th>
+          <th>签到时间</th>
+          <th>签退时间</th>
+          <th>考勤状态</th>
+          <th class="num">签到相似度</th>
+        </tr>
+      </thead>
+      <tbody id="detailBody">
+        <tr class="empty-row"><td colspan="6">加载中…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="table-wrap" id="summaryWrap" hidden>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>班级</th>
+          <th>姓名</th>
+          <th class="num">应出勤天数</th>
+          <th class="num">实际出勤</th>
+          <th class="num">出勤率</th>
+          <th class="num">迟到</th>
+          <th class="num">早退</th>
+          <th class="num">未签退</th>
+          <th class="num">缺勤</th>
+          <th>平均签到时间</th>
+        </tr>
+      </thead>
+      <tbody id="summaryBody">
+        <tr class="empty-row"><td colspan="10">加载中…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/report.js') }}"></script>
+{% endblock %}

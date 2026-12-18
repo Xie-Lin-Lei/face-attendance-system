@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}{{ settings.company_name }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/checkin">
+      <span class="brand-logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <circle cx="9" cy="10" r="1.2" fill="currentColor" stroke="none"></circle>
+          <circle cx="15" cy="10" r="1.2" fill="currentColor" stroke="none"></circle>
+          <path d="M8.5 15c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8"></path>
+        </svg>
+      </span>
+      <span class="brand-name">{{ settings.company_name }}</span>
+    </a>
+    <nav class="nav">
+      <a href="/checkin" class="nav-link {{ 'active' if active == 'checkin' }}">签到</a>
+      <a href="/report" class="nav-link {{ 'active' if active == 'report' }}">考勤报表</a>
+      <a href="/employees" class="nav-link {{ 'active' if active == 'employees' }}">人员管理</a>
+      <a href="/settings" class="nav-link {{ 'active' if active == 'settings' }}">系统设置</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">{{ settings.company_name }} · 基于 CompreFace 人脸识别 · 数据存储于本地 SQLite</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

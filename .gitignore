@@ -1,0 +1,32 @@
+# 运行时数据（考勤库、抓拍照片、日志、演示数据）
+data/
+demo-data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+photos/
+*.log
+
+# Python / 构建产物
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+*.spec
+
+# 部署包中的大文件与密钥（本地生成，不提交）
+deploy/compreface/.env
+deploy/compreface/images/
+deploy/compreface/db/
+deploy/install/*.exe
+deploy/install/*.msi
+
+# 工具与编辑器
+.zcode/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

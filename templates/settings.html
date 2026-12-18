@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}系统设置 - {{ settings.company_name }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">系统设置</h1>
+    <p class="page-desc">配置考勤规则（上下班时间、迟到宽限、工作日、节假日）以及 CompreFace 人脸识别服务连接</p>
+  </div>
+</div>
+
+<form id="settingsForm" autocomplete="off">
+  <div class="settings-grid">
+    <!-- 考勤规则 -->
+    <section class="card settings-section">
+      <h3>考勤规则（三个时段）</h3>
+      <p class="section-desc">任意一个时段内完成「签到 + 签退」即算出勤（当日满足后无需再打卡）。每时段窗口：开始前至开始后 20 分钟签到为「正常」，开始后 20-50 分钟为「迟到」，开始后 50 分钟至结束前 50 分钟为「缺卡」（无法打卡），结束前 50-20 分钟签退为「早退」，结束前 20 分钟至结束后签退为「正常」；首时段提前 2 小时开放、末时段延后 3 小时关闭，相邻时段以中点衔接。</p>
+      <div class="slot-list">
+        {% for s in time_slots %}
+        <div class="slot-row">
+          <label class="checkbox-row slot-enable">
+            <input type="checkbox" id="sSlot{{ loop.index0 }}Enabled" {{ 'checked' if s.enabled }}>
+            <span>第{{ loop.index }}时段</span>
+          </label>
+          <div class="slot-time">
+            <input type="time" id="sSlot{{ loop.index0 }}Start" class="input" value="{{ s.start }}">
+            <span class="slot-sep">至</span>
+            <input type="time" id="sSlot{{ loop.index0 }}End" class="input" value="{{ s.end }}">
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="field" style="margin-top:16px">
+        <label>工作日</label>
+        <div class="checkbox-group" id="workdayGroup">
+          <label class="checkbox-row"><input type="checkbox" value="1"> 周一</label>
+          <label class="checkbox-row"><input type="checkbox" value="2"> 周二</label>
+          <label class="checkbox-row"><input type="checkbox" value="3"> 周三</label>
+          <label class="checkbox-row"><input type="checkbox" value="4"> 周四</label>
+          <label class="checkbox-row"><input type="checkbox" value="5"> 周五</label>
+          <label class="checkbox-row"><input type="checkbox" value="6"> 周六</label>
+          <label class="checkbox-row"><input type="checkbox" value="7"> 周日</label>
+        </div>
+        <span class="hint">非工作日不计入应出勤与缺勤</span>
+      </div>
+      <div class="field" style="margin-top:14px">
+        <label for="sHolidays">节假日 / 特殊休息日</label>
+        <textarea id="sHolidays" class="input" placeholder="每行或用逗号分隔日期，例如：&#10;2026-10-01&#10;2026-10-02">{{ settings.holidays }}</textarea>
+        <span class="hint">格式 YYYY-MM-DD，可逗号或换行分隔；这些日期视为非工作日，不计缺勤</span>
+      </div>
+    </section>
+
+    <!-- 人脸识别服务 -->
+    <section class="card settings-section">
+      <h3>人脸识别服务（CompreFace）</h3>
+      <p class="section-desc">考勤系统通过以下 API Key 调用 CompreFace 的人脸识别服务</p>
+      <div class="field">
+        <label for="sCfUrl">CompreFace 地址</label>
+        <input type="text" id="sCfUrl" class="input" value="{{ settings.compreface_url }}" placeholder="http://127.0.0.1:8000">
+      </div>
+      <div class="field" style="margin-top:14px">
+        <label for="sApiKey">API Key（识别服务 attendance）</label>
+        <input type="text" id="sApiKey" class="input" value="{{ settings.api_key }}" placeholder="在 CompreFace 应用的服务列表里获取">
+        <span class="hint">对应 CompreFace 中「kaoqin → attendance」服务的 API Key</span>
+      </div>
+      <div class="form-grid" style="margin-top:14px">
+        <div class="field">
+          <label for="sSim">识别相似度阈值（0-1）</label>
+          <input type="number" id="sSim" class="input" step="0.01" min="0.1" max="1" value="{{ settings.similarity_threshold }}">
+          <span class="hint">低于此值视为未匹配到人员，建议 0.75-0.85</span>
+        </div>
+        <div class="field">
+          <label for="sDet">人脸检测阈值（0-1）</label>
+          <input type="number" id="sDet" class="input" step="0.05" min="0.1" max="1" value="{{ settings.det_prob_threshold }}">
+          <span class="hint">CompreFace 判定为人脸的最低置信度</span>
+        </div>
+      </div>
+      <label class="checkbox-row" style="margin-top:14px">
+        <input type="checkbox" id="sSavePhotos" {{ 'checked' if settings.save_photos == '1' }}>
+        保存签到抓拍照片（存放在 data/photos 目录）
+      </label>
+      <div class="settings-actions">
+        <button type="button" class="btn btn-ghost" id="btnTest">测试 CompreFace 连接</button>
+        <span class="muted small" id="testHint"></span>
+      </div>
+      <div class="test-result" id="testResult"></div>
+    </section>
+
+    <!-- 基本设置 -->
+    <section class="card settings-section">
+      <h3>基本设置</h3>
+      <p class="section-desc">系统名称等展示信息</p>
+      <div class="field">
+        <label for="sCompany">系统名称</label>
+        <input type="text" id="sCompany" class="input" value="{{ settings.company_name }}" maxlength="30">
+      </div>
+    </section>
+  </div>
+
+  <div class="settings-actions">
+    <button type="submit" class="btn btn-primary btn-lg" id="btnSave">保存设置</button>
+    <span class="muted small" id="saveHint">修改后点击保存立即生效</span>
+  </div>
+</form>
+
+<div class="toast-wrap" id="toastWrap"></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/settings.js') }}"></script>
+{% endblock %}

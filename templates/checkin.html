@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}人脸签到 - {{ settings.company_name }}{% endblock %}
+
+{% block content %}
+<div class="checkin-layout">
+  <!-- 左侧：摄像头签到 -->
+  <section class="card camera-card">
+    <div class="camera-head">
+      <h2>人脸签到</h2>
+      <span id="camStatus" class="pill pill-info">摄像头启动中…</span>
+    </div>
+    <div class="camera-stage">
+      <video id="video" autoplay playsinline muted></video>
+      <div class="camera-guide">
+        <div class="guide-oval"></div>
+        <span class="guide-tip">请正对摄像头，保持面部在框内</span>
+      </div>
+      <div class="camera-loading" id="camLoading">正在启动摄像头…</div>
+    </div>
+    <div class="camera-actions">
+      <button id="btnCapture" class="btn btn-primary btn-lg" disabled>拍照签到</button>
+    </div>
+    <p class="camera-hint">今日时段：{{ slots_summary }}。任一时段内完成签到+签退即算出勤（当日满足后无需再打卡）；每时段开始后 20 分钟内签到为正常、20-50 分钟为迟到，结束前 20 分钟内签退为正常、提前 50 分钟内为早退。</p>
+  </section>
+
+  <!-- 右侧：结果 + 今日考勤 -->
+  <div class="checkin-side">
+    <section class="card result-card" id="resultCard">
+      <div id="resultPlaceholder" class="result-placeholder">
+        <div class="clock" id="clock">--:--:--</div>
+        <div class="clock-date" id="clockDate">--</div>
+        <p class="muted">请点击「拍照签到」，面向摄像头完成识别</p>
+      </div>
+      <div id="resultContent" hidden></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h3>今日考勤</h3>
+        <span id="todayDate" class="sub"></span>
+      </div>
+      <div class="stat-grid" id="todayStats">
+        <div class="stat-box blue"><div class="stat-num" id="stTotal">-</div><div class="stat-label">应到</div></div>
+        <div class="stat-box green"><div class="stat-num" id="stIn">-</div><div class="stat-label">已签到</div></div>
+        <div class="stat-box orange"><div class="stat-num" id="stOut">-</div><div class="stat-label">已签退</div></div>
+        <div class="stat-box red"><div class="stat-num" id="stLate">-</div><div class="stat-label">迟到</div></div>
+      </div>
+      <div class="table-wrap today-table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>班级</th>
+              <th>姓名</th>
+              <th>签到</th>
+              <th>签退</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody id="todayBody">
+            <tr class="empty-row"><td colspan="5">加载中…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+<canvas id="canvas" hidden></canvas>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/checkin.js') }}"></script>
+{% endblock %}
