@@ -181,8 +181,25 @@ textarea.input { resize: vertical; min-height: 72px; }
   color: #cbd5e1; font-size: 14px; background: #0f172a; z-index: 2; text-align: center; padding: 20px;
 }
 .camera-loading.hidden { display: none; }
-.camera-actions { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
-.camera-actions .btn { flex: 1; min-width: 140px; }
+.auto-scan-bar {
+  display: flex; align-items: center; gap: 9px; margin-top: 14px; padding: 10px 14px;
+  border-radius: 12px; background: var(--green-soft); color: #067647; font-size: 13px; line-height: 1.45;
+}
+.auto-scan-bar .scan-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none;
+  animation: scanPulse 1.4s ease-out infinite;
+}
+.auto-scan-bar.warn { background: var(--orange-soft); color: #b54708; }
+.auto-scan-bar.warn .scan-dot { background: var(--orange); animation: none; }
+.auto-scan-bar.ok { background: var(--blue-soft); color: #067a9e; }
+.auto-scan-bar.ok .scan-dot { background: var(--blue); animation: none; }
+.auto-scan-bar.paused { background: var(--gray-soft); color: var(--gray); }
+.auto-scan-bar.paused .scan-dot { background: var(--muted); animation: none; }
+@keyframes scanPulse {
+  0% { box-shadow: 0 0 0 0 rgba(18, 183, 106, .45); }
+  70% { box-shadow: 0 0 0 7px rgba(18, 183, 106, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(18, 183, 106, 0); }
+}
 .camera-hint { margin: 12px 0 0; font-size: 12px; color: var(--muted); }
 
 .checkin-side { display: flex; flex-direction: column; gap: 20px; }

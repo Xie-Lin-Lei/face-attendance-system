@@ -6,15 +6,23 @@
   const canvas = $('canvas');
   const camLoading = $('camLoading');
   const camStatus = $('camStatus');
-  const btnCapture = $('btnCapture');
+  const scanBar = $('scanBar');
+  const scanHint = $('scanHint');
   const resultCard = $('resultCard');
   const resultPlaceholder = $('resultPlaceholder');
   const resultContent = $('resultContent');
 
   const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+  const SCAN_INTERVAL = 1500;      // 自动识别间隔（毫秒）
+  const RESULT_HOLD_MS = 12000;    // 识别结果停留时长，之后自动回到待机继续识别
+  const SLOW_INTERVAL = 5000;      // 非打卡时段等情况下的降频间隔（毫秒）
+
   let cameraReady = false;
-  let busy = false;
-  let resetTimer = null;
+  let scanning = false;
+  let resultVisible = false;
+  let resultTimer = null;
+  let scanTimer = null;
+  let lastDone = {};               // 同一人“今日已完成”提示的节流记录
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -66,12 +74,25 @@
     } catch (e) { /* 忽略音频错误 */ }
   }
 
+  // ---------- 自动识别状态条 ----------
+  // kind: '' 识别中 / 'warn' 提示 / 'ok' 已打卡 / 'paused' 结果展示中
+  function setScanState(text, kind) {
+    if (scanHint.textContent !== text) scanHint.textContent = text;
+    scanBar.className = 'auto-scan-bar' + (kind ? ' ' + kind : '');
+  }
+
+  function scheduleScan(delay) {
+    clearTimeout(scanTimer);
+    scanTimer = setTimeout(autoScan, delay);
+  }
+
   // ---------- 摄像头 ----------
   async function startCamera() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       camLoading.textContent = '当前浏览器不支持摄像头访问，请更换浏览器后重试';
       camStatus.textContent = '摄像头不可用';
       camStatus.className = 'pill pill-warn';
+      setScanState('摄像头不可用，无法自动识别', 'warn');
       return;
     }
     try {
@@ -85,32 +106,31 @@
       camLoading.classList.add('hidden');
       camStatus.textContent = '摄像头已就绪';
       camStatus.className = 'pill pill-ok';
-      btnCapture.disabled = false;
+      setScanState('自动识别中，请正对摄像头…', '');
+      scheduleScan(300);
     } catch (err) {
       const reason = (err && err.name === 'NotAllowedError') ? '未授权摄像头权限' : '未检测到摄像头或被占用';
       camLoading.textContent = '无法访问摄像头（' + reason + '），请检查摄像头后刷新页面重试';
       camStatus.textContent = '摄像头不可用';
       camStatus.className = 'pill pill-warn';
-      btnCapture.disabled = true;
+      setScanState('摄像头不可用，无法自动识别', 'warn');
     }
   }
   startCamera();
 
   // ---------- 结果展示 ----------
-  function showLoading() {
-    clearTimeout(resetTimer);
-    resultCard.className = 'card result-card';
-    resultPlaceholder.hidden = true;
-    resultContent.hidden = false;
-    resultContent.innerHTML = '<div class="result-loading"><div class="spinner"></div>正在识别，请稍候…</div>';
-  }
-
   function resetResult() {
-    clearTimeout(resetTimer);
+    clearTimeout(resultTimer);
+    resultTimer = null;
+    resultVisible = false;
     resultCard.className = 'card result-card';
     resultContent.hidden = true;
     resultContent.innerHTML = '';
     resultPlaceholder.hidden = false;
+    if (cameraReady) {
+      setScanState('自动识别中，请正对摄像头…', '');
+      scheduleScan(300);
+    }
   }
 
   function todaySummaryText(data) {
@@ -120,7 +140,8 @@
   }
 
   function renderResult(data) {
-    clearTimeout(resetTimer);
+    clearTimeout(resultTimer);
+    resultVisible = true;
     resultPlaceholder.hidden = true;
     resultContent.hidden = false;
 
@@ -154,64 +175,130 @@
               '<button class="btn btn-ghost btn-sm" id="btnReset">继续下一位</button></div>';
       resultContent.innerHTML = html;
     } else {
-      resultCard.className = 'card result-card fail';
-      let html = '';
-      html += '<div class="result-badge fail">✕ 识别失败</div>';
-      html += '<div class="result-msg" style="font-size:15px;margin:10px 0 12px">' + esc(data.message || '识别失败，请重试') + '</div>';
-      html += '<div class="result-foot">' +
-              (data.similarity != null ? '<span>相似度 ' + Number(data.similarity).toFixed(2) + '</span>' : '') +
-              '<button class="btn btn-ghost btn-sm" id="btnReset">重新签到</button></div>';
-      resultContent.innerHTML = html;
+      resultVisible = false;
+      resultPlaceholder.hidden = false;
+      resultContent.hidden = true;
+      resultContent.innerHTML = '';
+      return;
     }
 
-    // 自动收起结果，回到待机时钟（12 秒）
-    resetTimer = setTimeout(resetResult, 12000);
+    setScanState('识别完成，稍后自动继续下一位…', 'paused');
+    // 结果自动收起，回到待机时钟并恢复自动识别（12 秒）
+    resultTimer = setTimeout(resetResult, RESULT_HOLD_MS);
   }
 
   resultContent.addEventListener('click', function (e) {
     if (e.target && e.target.id === 'btnReset') resetResult();
   });
 
-  // ---------- 提交识别 ----------
-  async function sendCheckin(blob, filename, source) {
-    if (busy) return;
-    busy = true;
-    btnCapture.disabled = true;
-    showLoading();
-    const fd = new FormData();
-    fd.append('file', blob, filename || 'capture.jpg');
-    fd.append('source', source || 'camera');
-    try {
-      const res = await fetch('/api/checkin', { method: 'POST', body: fd });
-      const data = await res.json();
+  // ---------- 自动抓帧 + 提交识别 ----------
+  function captureBlob() {
+    return new Promise(function (resolve) {
+      if (!cameraReady || !video.videoWidth || !video.videoHeight) { resolve(null); return; }
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      // 居中裁剪为 4:3 再缩放到 640x480
+      let sw = vw, sh = vh, sx = 0, sy = 0;
+      if (vw / vh > 4 / 3) { sw = vh * 4 / 3; sx = (vw - sw) / 2; }
+      else { sh = vw * 3 / 4; sy = (vh - sh) / 2; }
+      canvas.width = 640;
+      canvas.height = 480;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, sx, sy, sw, sh, 0, 0, 640, 480);
+      canvas.toBlob(function (blob) { resolve(blob || null); }, 'image/jpeg', 0.9);
+    });
+  }
+
+  // 处理一次识别响应，返回下一次扫描的延迟（毫秒）
+  function handleScanData(data) {
+    if (data.ok) {
       renderResult(data);
-      beep(!!data.ok);
-    } catch (err) {
-      renderResult({ ok: false, message: '网络异常，请确认考勤系统服务正在运行' });
-      beep(false);
-    } finally {
-      busy = false;
-      btnCapture.disabled = !cameraReady;
+      beep(true);
       refreshToday();
+      return SCAN_INTERVAL;
+    }
+    switch (data.code) {
+      case 'done': {
+        const key = (data.name || '') + '|' + (data.class_name || '');
+        const now = Date.now();
+        if (!lastDone[key] || now - lastDone[key] > 60000) {
+          lastDone[key] = now;
+          renderResult(data);
+          beep(false);
+          refreshToday();
+        } else {
+          setScanState((data.name || '该人员') + ' 今日已完成签到签退', 'ok');
+        }
+        return SCAN_INTERVAL;
+      }
+      case 'duplicate':
+        setScanState((data.name || '该人员') + ' 已打卡，无需重复', 'ok');
+        return 2500;
+      case 'no_face':
+        setScanState('等待识别（请正对摄像头）', '');
+        return SCAN_INTERVAL;
+      case 'multi_face':
+        setScanState('画面中有多张人脸，请一人一人签到', 'warn');
+        return 2200;
+      case 'no_match':
+        setScanState('未匹配到已登记人员，请先在「人员管理」录入人脸', 'warn');
+        return 2200;
+      case 'low_similarity':
+        setScanState('识别相似度不足，请靠近摄像头或调整光线', 'warn');
+        return 2200;
+      case 'unknown':
+        setScanState('识别到未登记人员，请先在「人员管理」录入', 'warn');
+        return 2200;
+      case 'out_of_window':
+      case 'missing_window':
+        setScanState(data.message || '当前不在打卡时段内', 'warn');
+        return SLOW_INTERVAL;
+      case 'no_slots':
+        setScanState(data.message || '尚未配置考勤时间段，请到「系统设置」中设置', 'warn');
+        return 8000;
+      case 'service_down':
+      case 'cf_error':
+        setScanState(data.message || '无法连接人脸识别服务，请确认 CompreFace 已启动', 'warn');
+        return 3000;
+      default:
+        setScanState(data.message || '识别失败，正在重试…', 'warn');
+        return 2000;
     }
   }
 
-  btnCapture.addEventListener('click', function () {
-    if (!cameraReady || !video.videoWidth || busy) return;
-    const vw = video.videoWidth;
-    const vh = video.videoHeight;
-    // 居中裁剪为 4:3 再缩放到 640x480
-    let sw = vw, sh = vh, sx = 0, sy = 0;
-    if (vw / vh > 4 / 3) { sw = vh * 4 / 3; sx = (vw - sw) / 2; }
-    else { sh = vw * 3 / 4; sy = (vh - sh) / 2; }
-    canvas.width = 640;
-    canvas.height = 480;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, 640, 480);
-    canvas.toBlob(function (blob) {
-      if (blob) sendCheckin(blob, 'capture_' + Date.now() + '.jpg', 'camera');
-    }, 'image/jpeg', 0.9);
-  });
+  async function autoScan() {
+    if (!cameraReady || resultVisible || document.hidden || scanning) {
+      if (cameraReady && !resultVisible && !document.hidden) scheduleScan(600);
+      return;
+    }
+    if (!video.videoWidth || !video.videoHeight) {
+      scheduleScan(600);
+      return;
+    }
+    scanning = true;
+    let delay = SCAN_INTERVAL;
+    try {
+      const blob = await captureBlob();
+      if (!blob) {
+        scanning = false;
+        scheduleScan(600);
+        return;
+      }
+      const fd = new FormData();
+      fd.append('file', blob, 'auto_' + Date.now() + '.jpg');
+      fd.append('source', 'camera');
+      const res = await fetch('/api/checkin', { method: 'POST', body: fd });
+      const data = await res.json();
+      setScanState('自动识别中，请正对摄像头…', '');
+      delay = handleScanData(data);
+    } catch (err) {
+      setScanState('连接考勤服务失败，正在重试…', 'warn');
+      delay = 3000;
+    } finally {
+      scanning = false;
+      if (!resultVisible && cameraReady && !document.hidden) scheduleScan(delay);
+    }
+  }
 
   // ---------- 今日考勤 ----------
   async function refreshToday() {
@@ -244,6 +331,9 @@
   refreshToday();
   setInterval(refreshToday, 20000);
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) refreshToday();
+    if (!document.hidden) {
+      refreshToday();
+      if (cameraReady && !resultVisible) scheduleScan(300);
+    }
   });
 })();

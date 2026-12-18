@@ -3,7 +3,7 @@
 
 {% block content %}
 <div class="checkin-layout">
-  <!-- 左侧：摄像头签到 -->
+  <!-- 左侧：摄像头签到（自动识别） -->
   <section class="card camera-card">
     <div class="camera-head">
       <h2>人脸签到</h2>
@@ -13,12 +13,13 @@
       <video id="video" autoplay playsinline muted></video>
       <div class="camera-guide">
         <div class="guide-oval"></div>
-        <span class="guide-tip">请正对摄像头，保持面部在框内</span>
+        <span class="guide-tip">请正对摄像头，自动识别签到 / 签退</span>
       </div>
       <div class="camera-loading" id="camLoading">正在启动摄像头…</div>
     </div>
-    <div class="camera-actions">
-      <button id="btnCapture" class="btn btn-primary btn-lg" disabled>拍照签到</button>
+    <div class="auto-scan-bar" id="scanBar">
+      <span class="scan-dot"></span>
+      <span id="scanHint">摄像头就绪后自动识别人脸，无需按键</span>
     </div>
     <p class="camera-hint">今日时段：{{ slots_summary }}。任一时段内完成签到+签退即算出勤（当日满足后无需再打卡）；每时段开始后 20 分钟内签到为正常、20-50 分钟为迟到，结束前 20 分钟内签退为正常、提前 50 分钟内为早退。</p>
   </section>
@@ -29,7 +30,7 @@
       <div id="resultPlaceholder" class="result-placeholder">
         <div class="clock" id="clock">--:--:--</div>
         <div class="clock-date" id="clockDate">--</div>
-        <p class="muted">请点击「拍照签到」，面向摄像头完成识别</p>
+        <p class="muted">请正对摄像头，系统将自动识别签到 / 签退</p>
       </div>
       <div id="resultContent" hidden></div>
     </section>
