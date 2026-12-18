@@ -496,6 +496,11 @@ def page_report():
     return render_template('report.html', active='report', settings=get_settings())
 
 
+@app.route('/ranking')
+def page_ranking():
+    return render_template('ranking.html', active='ranking', settings=get_settings())
+
+
 @app.route('/employees')
 def page_employees():
     return render_template('employees.html', active='employees', settings=get_settings())
@@ -1140,6 +1145,86 @@ def _report_params():
     class_name = (request.args.get('class_name') or '').strip()
     subject = (request.args.get('subject') or '').strip()
     return date_from, date_to, class_name, subject
+
+
+def _period_range(period_type, anchor):
+    """按周期类型返回 (start_date, end_date)：周=周一~周日，月=自然月，年=自然年"""
+    if period_type == 'week':
+        start = anchor - timedelta(days=anchor.isoweekday() - 1)
+        return start, start + timedelta(days=6)
+    if period_type == 'year':
+        return date(anchor.year, 1, 1), date(anchor.year, 12, 31)
+    start = anchor.replace(day=1)
+    nxt = (start + timedelta(days=32)).replace(day=1)
+    return start, nxt - timedelta(days=1)
+
+
+def build_ranking(period_type, anchor, class_name=''):
+    """按周 / 月 / 年统计出勤率并排名（复用 build_report 的判定逻辑）
+
+    排序规则：出勤率降序 → 实际出勤天数降序 → 迟到次数升序 → 早退次数升序 → 缺勤天数升序 → 班级 / 姓名。
+    """
+    period_type = period_type if period_type in ('week', 'month', 'year') else 'month'
+    today = date.today()
+    if anchor > today:
+        anchor = today
+    start, end = _period_range(period_type, anchor)
+    _detail, summary, _totals = build_report(start, end, class_name, '')
+    items = [dict(s) for s in summary if not s.get('deleted')]
+    items.sort(key=lambda s: (-s['attendance_rate'], -s['present_days'], s['late_count'],
+                              s['early_count'], s['absent_days'], s['class_name'], s['name'], s['subject']))
+    for i, item in enumerate(items, 1):
+        item['rank'] = i
+
+    cur_start, _cur_end = _period_range(period_type, today)
+    if period_type == 'week':
+        prev_anchor = start - timedelta(days=7)
+        next_start = start + timedelta(days=7)
+        iso = start.isocalendar()
+        label = '%d年第%d周' % (iso[0], iso[1])
+    elif period_type == 'year':
+        prev_anchor = date(start.year - 1, 1, 1)
+        next_start = date(start.year + 1, 1, 1)
+        label = '%d年' % start.year
+    else:
+        prev_anchor = (start - timedelta(days=1)).replace(day=1)
+        next_start = (start + timedelta(days=32)).replace(day=1)
+        label = '%d年%d月' % (start.year, start.month)
+    next_anchor = next_start.isoformat() if next_start <= cur_start else None
+
+    present = sum(s['present_days'] for s in items)
+    expected = sum(s['expected_days'] for s in items)
+    totals = {
+        'expected_days': expected,
+        'present_days': present,
+        'attendance_rate': round(present / expected * 100, 1) if expected > 0 else 0.0,
+        'late_count': sum(s['late_count'] for s in items),
+        'early_count': sum(s['early_count'] for s in items),
+        'absent_days': sum(s['absent_days'] for s in items),
+    }
+    period = {
+        'type': period_type,
+        'label': label,
+        'start': start.isoformat(),
+        'end': end.isoformat(),
+        'range_text': '%s ~ %s' % (start.strftime('%m-%d'), end.strftime('%m-%d')),
+        'is_current': start == cur_start,
+        'prev_anchor': prev_anchor.isoformat(),
+        'next_anchor': next_anchor,
+        'anchor': anchor.isoformat(),
+    }
+    return {'period': period, 'items': items, 'totals': totals, 'total': len(items)}
+
+
+@app.get('/api/ranking')
+def api_ranking():
+    period_type = (request.args.get('period') or 'month').strip().lower()
+    anchor = parse_date(request.args.get('date'), date.today())
+    class_name = (request.args.get('class_name') or '').strip()
+    data = build_ranking(period_type, anchor, class_name)
+    classes = [r['class_name'] for r in get_db().execute(
+        "SELECT DISTINCT class_name FROM employees WHERE class_name <> '' ORDER BY class_name").fetchall()]
+    return jsonify(ok=True, classes=classes, **data)
 
 
 @app.get('/api/report')

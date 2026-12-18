@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}考勤排行 - {{ settings.company_name }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">考勤排行</h1>
+    <p class="page-desc">按周、月、年统计每位人员的出勤率并排名（出勤率相同依次比较实际出勤天数、迟到 / 早退次数）</p>
+  </div>
+</div>
+
+<!-- 周期选择 -->
+<section class="card filter-card">
+  <div class="filter-row">
+    <div class="field">
+      <label>统计周期</label>
+      <div class="segmented" id="periodTabs">
+        <button type="button" class="seg-btn" data-period="week">周</button>
+        <button type="button" class="seg-btn active" data-period="month">月</button>
+        <button type="button" class="seg-btn" data-period="year">年</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="classFilter">班级</label>
+      <select id="classFilter" class="input">
+        <option value="">全部班级</option>
+      </select>
+    </div>
+    <div class="field grow">
+      <label>周期范围</label>
+      <div class="period-switch">
+        <button type="button" id="btnPrev" class="btn btn-ghost btn-sm">‹ 上一期</button>
+        <div class="period-label" id="periodLabel">-</div>
+        <button type="button" id="btnNext" class="btn btn-ghost btn-sm">下一期 ›</button>
+        <button type="button" id="btnCurrent" class="btn btn-ghost btn-sm">回到本期</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 前三名 -->
+<div class="podium" id="podium" hidden></div>
+
+<!-- 完整排行 -->
+<section class="card table-card">
+  <div class="table-card-head">
+    <h3 id="rankTitle">人员考勤排行</h3>
+    <span class="sub" id="rankSummary"></span>
+  </div>
+  <div class="table-wrap">
+    <table class="table rank-table">
+      <thead>
+        <tr>
+          <th>排名</th>
+          <th>班级</th>
+          <th>姓名</th>
+          <th class="num">应出勤天数</th>
+          <th class="num">实际出勤</th>
+          <th class="num">出勤率</th>
+          <th class="num">迟到</th>
+          <th class="num">早退</th>
+          <th class="num">缺勤</th>
+        </tr>
+      </thead>
+      <tbody id="rankBody">
+        <tr class="empty-row"><td colspan="9">加载中…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ranking.js') }}"></script>
+{% endblock %}

@@ -1,6 +1,6 @@
 # 人脸考勤系统
 
-基于 **CompreFace** 人脸识别 + **Flask** + **SQLite** 的本地人脸考勤系统：班级制人员管理、刷脸签到/签退、三时段考勤规则、考勤报表与 CSV 导出，并且支持打包成 **Windows 桌面 exe** 与制作 **离线一键部署包**（把程序、CompreFace、Docker 镜像和数据库全部装进一个文件夹，拷到另一台电脑双击即可安装）。
+基于 **CompreFace** 人脸识别 + **Flask** + **SQLite** 的本地人脸考勤系统：班级制人员管理、刷脸签到/签退（自动识别）、三时段考勤规则、考勤报表与 CSV 导出、周 / 月 / 年考勤排行，并且支持打包成 **Windows 桌面 exe** 与制作 **离线一键部署包**（把程序、CompreFace、Docker 镜像和数据库全部装进一个文件夹，拷到另一台电脑双击即可安装）。
 
 所有数据（考勤记录、抓拍照片、人脸特征）都保存在本机，不依赖任何云服务。
 
@@ -12,19 +12,24 @@
 - **三时段考勤规则**：默认三个固定时段（09:00–11:30、14:40–17:30、19:30–21:30，可在系统设置中修改或停用）；**任一时段内完成「签到 + 签退」即算出勤**，当日满足后无需再打卡。
 - **班级制人员管理**：人员只有「班级 + 姓名」（内部自动生成 CompreFace subject）；支持新增 / 编辑 / 停用 / 删除、搜索，支持本地照片上传、拖拽和「拍照上传」现场拍摄录入人脸；打开「人脸」弹窗时自动启动摄像头。
 - **考勤报表**：按日期范围、班级、姓名筛选，筛选条件变化自动刷新；每日明细（班级 / 姓名 / 签到时间 / 签退时间 / 考勤状态 / 相似度）与人员汇总（应出勤、实际出勤、出勤率、迟到、早退、未签退、缺勤、平均签到时间），支持导出 CSV（UTF-8 BOM，Excel 可直接打开）。
+- **考勤排行**：按周 / 月 / 年统计每位人员的出勤率并排名（前三名领奖台 + 完整榜单 + 出勤率进度条），支持上一期 / 下一期浏览、回到本期与班级筛选；出勤率相同依次比较实际出勤天数、迟到 / 早退 / 缺勤次数。
 - **系统设置**：三个时段、工作日、节假日 / 特殊休息日、CompreFace 地址与 API Key、相似度阈值、人脸检测阈值、是否保存签到抓拍照片、系统名称。
 - **Windows 桌面 exe**：PyInstaller + pywebview 打包，独立窗口运行（无浏览器地址栏）；自动拉起 Docker Desktop / CompreFace，启动时显示启动页；端口被占用自动切换（5050–5060）；摄像头自动授权；pywebview 不可用时回退 Edge 应用窗口。
 - **离线一键部署包**：`一键安装.bat` 自动检测环境、启用 WSL2 / 安装 Docker Desktop、导入 5 个 CompreFace 镜像、恢复数据库、部署程序并创建桌面快捷方式；支持重启后续装、幂等重跑、重复运行保留已录入人脸。
 
 ## 界面截图
 
-| 考勤报表 · 每日明细 | 考勤报表 · 人员汇总 |
+| 考勤排行 | 考勤报表 · 每日明细 |
 | --- | --- |
-| ![每日明细](docs/screenshots/report-detail.png) | ![人员汇总](docs/screenshots/report-summary.png) |
+| ![考勤排行](docs/screenshots/ranking.png) | ![每日明细](docs/screenshots/report-detail.png) |
 
-| 人员管理 | 系统设置 |
+| 考勤报表 · 人员汇总 | 人员管理 |
 | --- | --- |
-| ![人员管理](docs/screenshots/employees.png) | ![系统设置](docs/screenshots/settings.png) |
+| ![人员汇总](docs/screenshots/report-summary.png) | ![人员管理](docs/screenshots/employees.png) |
+
+| 系统设置 |
+| --- |
+| ![系统设置](docs/screenshots/settings.png) |
 
 > 截图使用虚构演示数据（示例1班 / 示例2班：张三、李四、王五、赵六、钱七、孙八、周九、吴十）与演示摄像头画面，不包含任何真实人员信息。
 
@@ -38,7 +43,7 @@
 
 ```
 ┌─────────────────────────── 桌面窗口 / 浏览器 ───────────────────────────┐
-│  签到页        考勤报表        人员管理        系统设置                  │
+│  签到页      考勤报表      考勤排行      人员管理      系统设置          │
 └───────────────────────────────┬────────────────────────────────────────┘
                                 │ HTTP (127.0.0.1:5050)
 ┌───────────────────────────────▼────────────────────────────────────────┐
@@ -197,11 +202,12 @@ face-attendance-system/
 │  ├─ base.html                # 顶部导航与页脚
 │  ├─ checkin.html             # 签到页（摄像头 + 结果 + 今日考勤）
 │  ├─ report.html              # 考勤报表（每日明细 / 人员汇总 / 导出）
+│  ├─ ranking.html             # 考勤排行（周 / 月 / 年出勤率排名）
 │  ├─ employees.html           # 人员管理（列表 + 人脸弹窗）
 │  └─ settings.html            # 系统设置（三时段 / 工作日 / CompreFace）
 ├─ static/
 │  ├─ css/style.css
-│  └─ js/{checkin,report,employees,settings}.js
+│  └─ js/{checkin,report,ranking,employees,settings}.js
 ├─ scripts/
 │  └─ seed_demo.py             # 生成虚构演示数据（README 截图与界面体验）
 ├─ deploy/
@@ -242,6 +248,7 @@ face-attendance-system/
 | GET | `/api/photo/<path>` | 读取本地签到抓拍照片 |
 | GET | `/api/report` | 报表数据（`date_from`、`date_to`、`class_name`、`subject`） |
 | GET | `/api/report/export` | 导出 CSV（`type=detail` / `summary`） |
+| GET | `/api/ranking` | 考勤排行（`period=week/month/year`、`date=YYYY-MM-DD`、`class_name`） |
 | GET / PUT | `/api/settings` | 读取 / 保存系统设置 |
 | GET | `/api/settings/test` | 测试 CompreFace 连接与 API Key |
 

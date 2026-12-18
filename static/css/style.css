@@ -354,6 +354,52 @@ textarea.input { resize: vertical; min-height: 72px; }
 .toast.fail { background: #b42318; }
 @keyframes toastIn { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
 
+/* ===== 考勤排行页 ===== */
+.segmented { display: inline-flex; background: var(--gray-soft); border-radius: 10px; padding: 3px; gap: 2px; }
+.seg-btn {
+  border: none; background: transparent; color: var(--text-secondary); font-size: 13px; font-weight: 500;
+  padding: 6px 18px; border-radius: 8px; cursor: pointer; transition: all .15s;
+}
+.seg-btn:hover { color: var(--primary); }
+.seg-btn.active { background: var(--card); color: var(--primary); box-shadow: 0 1px 2px rgba(16, 24, 40, .1); font-weight: 600; }
+.period-switch { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.period-label { font-size: 15px; font-weight: 600; color: var(--text); min-width: 190px; text-align: center; }
+.period-label .range { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+.podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+.podium-card {
+  background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 18px 18px 16px; border-top: 4px solid var(--border); text-align: center;
+}
+.podium-card.p1 { border-top-color: #f5b301; }
+.podium-card.p2 { border-top-color: #98a2b3; }
+.podium-card.p3 { border-top-color: #d98b4a; }
+.podium-medal {
+  width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 15px; margin-bottom: 6px; color: #fff; background: var(--gray);
+}
+.podium-card.p1 .podium-medal { background: #f5b301; }
+.podium-card.p2 .podium-medal { background: #98a2b3; }
+.podium-card.p3 .podium-medal { background: #d98b4a; }
+.podium-name { font-size: 20px; font-weight: 700; }
+.podium-class { font-size: 12px; color: var(--gray); margin: 2px 0 8px; }
+.podium-rate { font-size: 30px; font-weight: 700; color: var(--green); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.podium-rate .unit { font-size: 14px; font-weight: 500; margin-left: 2px; }
+.podium-rate.low { color: var(--red); }
+.podium-sub { font-size: 12px; color: var(--gray); margin-top: 6px; }
+.rank-badge {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 6px;
+  border-radius: 8px; font-size: 13px; font-weight: 700; color: var(--gray); background: var(--gray-soft);
+  font-variant-numeric: tabular-nums;
+}
+.rank-badge.r1 { background: #fff4d6; color: #b45309; }
+.rank-badge.r2 { background: #eef1f5; color: #475467; }
+.rank-badge.r3 { background: #fbeadf; color: #b54708; }
+.rate-cell { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.rate-cell .rate-track { width: 72px; height: 6px; border-radius: 999px; background: var(--gray-soft); overflow: hidden; }
+.rate-cell .rate-fill { height: 100%; border-radius: 999px; background: var(--green); }
+.rate-cell .rate-fill.mid { background: var(--orange); }
+.rate-cell .rate-fill.low { background: var(--red); }
+
 /* ===== 响应式 ===== */
 @media (max-width: 1024px) {
   .checkin-layout { grid-template-columns: 1fr; }
